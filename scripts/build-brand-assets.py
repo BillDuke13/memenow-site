@@ -126,7 +126,7 @@ def write_site_manifest() -> None:
     manifest = {
         'name': 'memenow',
         'short_name': 'memenow',
-        'description': 'memenow — Independent AI studio crafting YinYang Agent.',
+        'description': 'memenow — Independent AI studio crafting YinYang.',
         'start_url': '/',
         'display': 'standalone',
         'background_color': '#F2F5F9',
@@ -146,7 +146,7 @@ def write_site_manifest() -> None:
     }
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / 'site.webmanifest').write_text(
-        json.dumps(manifest, indent=2) + '\n', encoding='utf-8'
+        json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8'
     )
 
 
