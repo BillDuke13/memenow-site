@@ -6,9 +6,10 @@ export interface NavLink {
 	href: string;
 	external?: boolean;
 	/**
-	 * Extra path prefixes that should also mark this link as the current page.
-	 * Useful when one nav entry represents a group of routes (e.g. "Legal"
-	 * covers /privacy, /terms).
+	 * Extra path prefixes that highlight this nav item as the active section
+	 * (`data-active="true"`) without asserting an exact `aria-current="page"`
+	 * match. Useful when one nav entry groups multiple routes (e.g. "Legal"
+	 * covers `/privacy` and `/terms`).
 	 */
 	match?: string[];
 }

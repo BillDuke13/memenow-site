@@ -23,6 +23,7 @@ describe('ComparisonTable keyboard scroll region and semantics', () => {
 
 		const region = screen.getByRole('region', { name: 'YinYang vs. generic AI' }).element();
 		expect(region.getAttribute('tabindex')).toBe('0');
+		expect(region.hasAttribute('data-lenis-prevent-horizontal')).toBe(true);
 		const caption = region.querySelector('caption');
 		expect(caption?.id).toBeTruthy();
 		expect(region.getAttribute('aria-labelledby')).toBe(caption?.id);

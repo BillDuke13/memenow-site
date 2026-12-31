@@ -72,6 +72,20 @@ describe('reveal action — splitWords', () => {
 		action.destroy();
 	});
 
+	it('stays revealed immediately if a descendant already holds focus before hydration', () => {
+		const node = mount('Already focused');
+		const link = document.createElement('a');
+		link.href = '#focused';
+		link.textContent = 'Pre-focused link';
+		node.appendChild(link);
+		link.focus();
+		expect(document.activeElement).toBe(link);
+
+		const action = reveal(node);
+		expect(node.dataset.revealed).toBe('true');
+		action.destroy();
+	});
+
 	it('fails open to revealed when IntersectionObserver is unavailable', () => {
 		const originalIO = globalThis.IntersectionObserver;
 		// @ts-expect-error simulating environment without IntersectionObserver

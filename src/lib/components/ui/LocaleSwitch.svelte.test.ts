@@ -62,11 +62,12 @@ describe('LocaleSwitch', () => {
 		expect(details.open).toBe(false);
 	});
 
-	it('bounds list height with vertical scrolling so all 7 options stay reachable', async () => {
+	it('bounds list height with vertical scrolling and opts out of Lenis wheel hijack', async () => {
 		const { screen, details } = await mount();
 		await screen.getByLabelText('Change language').click();
 		const list = details.querySelector<HTMLElement>('.c-locale-menu__list');
 		expect(list).not.toBeNull();
+		expect(list!.hasAttribute('data-lenis-prevent')).toBe(true);
 		const styles = getComputedStyle(list!);
 		expect(styles.overflowY).toBe('auto');
 		expect(styles.maxBlockSize).not.toBe('none');

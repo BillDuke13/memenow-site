@@ -26,12 +26,18 @@
 		} catch {
 			// Ignore storage read failures (private mode, blocked storage).
 		}
-		const source: ThemeSource =
-			sourceAttr === 'user' || stored === 'light' || stored === 'dark' ? 'user' : 'system';
-		theme = current === 'dark' ? 'dark' : 'light';
+		const media = window.matchMedia('(prefers-color-scheme: dark)');
+		const explicitStored = stored === 'light' || stored === 'dark' ? stored : null;
+		const source: ThemeSource = sourceAttr === 'user' || explicitStored ? 'user' : 'system';
+		if (explicitStored) {
+			theme = explicitStored;
+		} else if (source === 'system' && sourceAttr !== 'system') {
+			theme = media.matches ? 'dark' : 'light';
+		} else {
+			theme = current === 'dark' ? 'dark' : 'light';
+		}
 		applyEffectiveTheme(theme, source);
 
-		const media = window.matchMedia('(prefers-color-scheme: dark)');
 		const onMediaChange = (event: MediaQueryListEvent) => {
 			if (document.documentElement.getAttribute('data-theme-source') === 'user') return;
 			theme = event.matches ? 'dark' : 'light';

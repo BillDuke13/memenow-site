@@ -9,7 +9,7 @@
 	import { onMount } from 'svelte';
 	import { detectWebGL } from '$lib/utils/webgl';
 
-	type WorldCanvasComponent = Component<{ onError?: () => void }>;
+	type WorldCanvasComponent = Component;
 	type WorldState = 'static' | 'loading' | 'enhanced' | 'failed';
 
 	let {
@@ -69,7 +69,7 @@
 	{#if browser && worldState === 'enhanced' && WorldCanvas}
 		<div class="world-layer__canvas">
 			<svelte:boundary onerror={handleCanvasError}>
-				<WorldCanvas onError={handleCanvasError} />
+				<WorldCanvas />
 				{#snippet failed()}
 					<!-- Stay on the static painted atmosphere when WebGL initialization fails. -->
 				{/snippet}

@@ -30,6 +30,7 @@
 	class={cn('c-comparison', className)}
 	role="region"
 	tabindex="0"
+	data-lenis-prevent-horizontal
 	aria-labelledby={caption ? captionId : undefined}
 	aria-label={caption ? undefined : 'Comparison table'}
 	use:reveal

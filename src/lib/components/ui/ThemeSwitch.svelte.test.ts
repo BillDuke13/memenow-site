@@ -105,6 +105,38 @@ describe('ThemeSwitch', () => {
 		expect(document.documentElement.getAttribute('data-theme-source')).toBe('user');
 	});
 
+	it('resolves dark OS theme and theme-color when localStorage.getItem throws and boot source is absent', async () => {
+		document.documentElement.setAttribute('data-theme', 'light');
+		document.documentElement.removeAttribute('data-theme-source');
+		const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+			throw new DOMException('Storage disabled', 'SecurityError');
+		});
+		window.matchMedia = vi.fn(
+			(query: string) =>
+				({
+					matches: query === '(prefers-color-scheme: dark)',
+					media: query,
+					onchange: null,
+					addListener: () => {},
+					removeListener: () => {},
+					addEventListener: () => {},
+					removeEventListener: () => {},
+					dispatchEvent: () => false
+				}) as MediaQueryList
+		) as typeof window.matchMedia;
+
+		try {
+			const screen = await render(ThemeSwitch, { context });
+			expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+			expect(document.documentElement.getAttribute('data-theme-source')).toBe('system');
+			expect(lightMeta.getAttribute('content')).toBe(THEME_COLORS.dark);
+			expect(darkMeta.getAttribute('content')).toBe(THEME_COLORS.dark);
+			await expect.element(screen.getByLabelText('切换至明亮主题')).toBeInTheDocument();
+		} finally {
+			getItem.mockRestore();
+		}
+	});
+
 	it('still flips the document theme and meta hint when localStorage.setItem throws', async () => {
 		const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
 			throw new DOMException('Quota exceeded', 'QuotaExceededError');

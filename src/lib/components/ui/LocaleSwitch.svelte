@@ -62,7 +62,7 @@
 	<summary class="c-icon-switch c-locale-menu__trigger" bind:this={summary} aria-label={label}>
 		<span class="c-locale-menu__current" aria-hidden="true">{currentLabel}</span>
 	</summary>
-	<ul class="c-locale-menu__list">
+	<ul class="c-locale-menu__list" data-lenis-prevent>
 		{#each options as option (option.locale)}
 			<li>
 				<a

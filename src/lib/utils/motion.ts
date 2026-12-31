@@ -14,13 +14,12 @@ let lenisInstance: {
 } | null = null;
 
 /**
- * Resolve whether motion should be suppressed. The in-page toggle writes
- * `data-motion` on <html> (app.html boot script + MotionSwitch); when that
- * attribute is present it is the single source of truth and can both honor and
- * override the OS setting. With no attribute (scripting off, or before the boot
- * script runs) we fall back to the `prefers-reduced-motion` media query. This
- * mirrors the CSS precedence in tokens.css exactly: the attribute wins whenever
- * it is present.
+ * Resolve whether motion should be suppressed. `data-motion` on <html> is set
+ * only when the user has persisted or toggled an explicit site override
+ * (`app.html` boot script + `MotionSwitch`); when present it is the single
+ * source of truth and can both honor and override the OS setting. When absent,
+ * we fall back live to the `prefers-reduced-motion` media query. This mirrors
+ * the CSS precedence in `tokens.css` (`:root:not([data-motion])`) exactly.
  */
 export function prefersReducedMotion(): boolean {
 	if (typeof window === 'undefined') return false;
@@ -180,8 +179,12 @@ export function reveal(node: HTMLElement, options: RevealOptions = {}) {
 		}
 	}
 
-	// Fail open to the visible resting state if IntersectionObserver is absent.
-	if (typeof IntersectionObserver === 'undefined') {
+	// Fail open to the visible resting state if IntersectionObserver is absent
+	// or if a descendant already holds keyboard focus before hydration.
+	if (
+		typeof IntersectionObserver === 'undefined' ||
+		(typeof document !== 'undefined' && node.contains(document.activeElement))
+	) {
 		node.dataset.revealed = 'true';
 		return { destroy() {} };
 	}
