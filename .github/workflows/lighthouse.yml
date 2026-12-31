@@ -180,8 +180,8 @@ jobs:
               echo "::error::Smoke check failed for ${route}: HTTP ${code}"
               exit 1
             fi
-            if ! grep -Fq "lang=\"${locale}\"" "$tmp_body"; then
-              echo "::error::Smoke check failed for ${route}: missing lang=\"${locale}\""
+            if ! grep -Eq "<html[^>]*[[:space:]]lang=\"${locale}\"" "$tmp_body"; then
+              echo "::error::Smoke check failed for ${route}: missing <html lang=\"${locale}\">"
               exit 1
             fi
             if ! grep -q '<h1' "$tmp_body"; then
