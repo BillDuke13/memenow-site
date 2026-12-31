@@ -19,6 +19,7 @@ export const es: MessageSchema = {
 		navAriaLabel: 'Navegación principal',
 		brandHomeAriaLabel: 'Inicio de memenow',
 		mastheadCta: 'Abrir YinYang',
+		opensInNewTab: 'se abre en una pestaña nueva',
 		footerTagline: 'Un compañero de IA que te conoce',
 		sponsorsLabel: 'Patrocinadores',
 		studioRegion: 'Delaware, EE. UU.',

@@ -2,12 +2,14 @@
 	import EditorialHero from '$lib/components/home/EditorialHero.svelte';
 	import Chapter from '$lib/components/home/Chapter.svelte';
 	import ArtifactCta from '$lib/components/ui/ArtifactCta.svelte';
+	import ExternalLinkHint from '$lib/components/ui/ExternalLinkHint.svelte';
 	import { useLocale, useMessages } from '$lib/i18n';
 	import { SITE_ORIGIN, yinyangAppHref } from '$lib/data/site';
 
 	const locale = useLocale();
 	const messages = useMessages();
 	const t = $derived(messages().home);
+	const opensInNewTab = $derived(messages().common.opensInNewTab);
 </script>
 
 <svelte:head>
@@ -31,7 +33,7 @@
 				rel="noopener noreferrer"
 				target="_blank"
 			>
-				{t.hero.secondaryCta} →
+				{t.hero.secondaryCta}<ExternalLinkHint label={opensInNewTab} />
 			</a>
 		</div>
 	{/snippet}

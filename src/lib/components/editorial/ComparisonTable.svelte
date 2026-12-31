@@ -21,12 +21,22 @@
 	}
 
 	let { columns, rows, caption, class: className }: Props = $props();
+	const uid = $props.id();
+	const captionId = `${uid}-caption`;
 </script>
 
-<div class={cn('c-comparison', className)} use:reveal>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div
+	class={cn('c-comparison', className)}
+	role="region"
+	tabindex="0"
+	aria-labelledby={caption ? captionId : undefined}
+	aria-label={caption ? undefined : 'Comparison table'}
+	use:reveal
+>
 	<table class="c-comparison__table">
 		{#if caption}
-			<caption class="c-comparison__caption">{caption}</caption>
+			<caption id={captionId} class="c-comparison__caption">{caption}</caption>
 		{/if}
 		<thead>
 			<tr>

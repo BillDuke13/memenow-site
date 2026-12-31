@@ -19,6 +19,7 @@ export const en: MessageSchema = {
 		navAriaLabel: 'Primary navigation',
 		brandHomeAriaLabel: 'memenow home',
 		mastheadCta: 'Open YinYang',
+		opensInNewTab: 'opens in a new tab',
 		footerTagline: 'An AI companion that knows you',
 		sponsorsLabel: 'Sponsors',
 		studioRegion: 'Delaware, USA',

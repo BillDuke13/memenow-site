@@ -19,6 +19,7 @@ export const ko: MessageSchema = {
 		navAriaLabel: '주요 내비게이션',
 		brandHomeAriaLabel: 'memenow 홈',
 		mastheadCta: 'YinYang 열기',
+		opensInNewTab: '새 탭에서 열림',
 		footerTagline: '당신을 이해하는 AI 동반자',
 		sponsorsLabel: '스폰서',
 		studioRegion: '미국 델라웨어주',

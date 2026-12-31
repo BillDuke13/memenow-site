@@ -43,16 +43,20 @@ describe('Footer', () => {
 			'hello@memenow.xyz',
 			'support@memenow.xyz',
 			'privacy@memenow.xyz',
-			'GitHub'
+			`GitHub↗ (${zh.common.opensInNewTab})`
 		]);
 		expect(colMap.get(zh.common.legal)).toEqual([zh.common.privacy, zh.common.terms]);
 
-		const anthropic = screen.getByRole('link', { name: 'Anthropic' });
+		const anthropic = screen.getByRole('link', {
+			name: `Anthropic (${zh.common.opensInNewTab})`
+		});
 		await expect.element(anthropic).toHaveAttribute('href', 'https://www.anthropic.com');
 		await expect.element(anthropic).toHaveAttribute('target', '_blank');
 		await expect.element(anthropic).toHaveAttribute('rel', 'noopener noreferrer');
 
-		const cloudflare = screen.getByRole('link', { name: 'Cloudflare' });
+		const cloudflare = screen.getByRole('link', {
+			name: `Cloudflare (${zh.common.opensInNewTab})`
+		});
 		await expect.element(cloudflare).toHaveAttribute('href', 'https://www.cloudflare.com');
 		await expect.element(cloudflare).toHaveAttribute('target', '_blank');
 		await expect.element(cloudflare).toHaveAttribute('rel', 'noopener noreferrer');

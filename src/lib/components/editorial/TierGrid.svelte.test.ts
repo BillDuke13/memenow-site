@@ -47,5 +47,11 @@ describe('TierGrid', () => {
 
 		const highlighted = document.querySelectorAll('.c-tier-card--highlight');
 		expect(highlighted).toHaveLength(1);
+
+		const externalLink = screen.getByRole('link', { name: '打开 YinYang (opens in a new tab)' });
+		await expect.element(externalLink).toHaveAttribute('target', '_blank');
+		await expect.element(externalLink).toHaveAttribute('rel', 'noopener noreferrer');
+		expect(externalLink.element().textContent).not.toContain('→');
+		expect(externalLink.element().textContent).toContain('↗');
 	});
 });

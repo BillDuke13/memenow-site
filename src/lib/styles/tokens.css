@@ -258,6 +258,17 @@ html {
 	transition: background var(--motion-duration-slow) var(--motion-ease-standard);
 }
 
+/* Align native browser UI (scrollbars, form controls) with the active page
+   appearance while keeping `html { color-scheme: light dark }` as the fallback
+   and preserving OS forced-colors overrides. */
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+
 body {
 	margin: 0;
 	min-height: 100dvh;
@@ -297,15 +308,15 @@ a:hover {
 }
 
 /* Reduced-motion baseline, driven by two parallel triggers:
-   1. The OS `prefers-reduced-motion: reduce` query — the no-JS fallback. It is
-      guarded by `:root:not([data-motion])` so it only governs before the boot
-      script runs or when scripting is off; once app.html's boot script writes
-      `data-motion` on <html>, the attribute below becomes the single source of
-      truth (which is why <html> ships no static data-motion).
-   2. `:root[data-motion='reduced']` — the in-page motion toggle (MotionSwitch).
-      The toggle both honors and can override the OS setting, so it must drive
-      the same reset the media query does. The JS gate in motion.ts mirrors this
-      precedence exactly: the attribute wins whenever it is present.
+   1. The OS `prefers-reduced-motion: reduce` query — active whenever no
+      explicit site override is set (`:root:not([data-motion])`). Because
+      `app.html` only writes `data-motion` when the user has persisted an
+      explicit choice in `localStorage('memenow.motion')`, live OS changes
+      take effect immediately without a reload.
+   2. `:root[data-motion='reduced']` — an explicit in-page override from
+      `MotionSwitch`. The toggle can both honor and override the OS setting,
+      matching `prefersReducedMotion()` in `motion.ts` (attribute wins when
+      present).
    The `:root` self-selector is kept alongside the descendant `*` so <html>'s own
    transitions (e.g. theme-change background) collapse too, matching the prior
    bare-`*` behavior. */

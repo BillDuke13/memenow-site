@@ -6,17 +6,24 @@
 	import { WebGLRenderer, NoToneMapping } from 'three';
 	import WorldScene from './WorldScene.svelte';
 
+	let { onError }: { onError?: () => void } = $props();
+
 	// powerPreference 'default' avoids forcing a discrete-GPU switch for chrome that
 	// sits behind text (and sidesteps the WebGL-spec rule that 'high-performance' is
 	// ignored unless both context-loss listeners exist). alpha keeps the canvas
 	// transparent so the per-route fog shows through the painted layers.
 	function createRenderer(canvas: HTMLCanvasElement) {
-		return new WebGLRenderer({
-			canvas,
-			alpha: true,
-			antialias: true,
-			powerPreference: 'default'
-		});
+		try {
+			return new WebGLRenderer({
+				canvas,
+				alpha: true,
+				antialias: true,
+				powerPreference: 'default'
+			});
+		} catch (error) {
+			onError?.();
+			throw error;
+		}
 	}
 </script>
 

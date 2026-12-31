@@ -104,14 +104,23 @@
 		line-height: 1;
 	}
 
-	/* Opens upward: the dock sits at the bottom of the viewport. Same ink finish
-	   as the dock; cut corners and hairlines per DESIGN.md, no animation. */
+	/* Opens upward: the dock sits at the bottom of the viewport. Bounded to the
+	   available viewport height with internal scrolling so all seven 44px links
+	   remain reachable on short landscape and zoomed viewports. */
 	.c-locale-menu__list {
 		position: absolute;
 		bottom: calc(100% + var(--spacing-4));
 		right: calc(-1 * var(--spacing-2));
 		z-index: var(--z-dropdown);
 		min-width: 10rem;
+		max-inline-size: calc(100vw - 1rem);
+		max-block-size: min(
+			24rem,
+			calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 7rem)
+		);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		-webkit-overflow-scrolling: touch;
 		margin: 0;
 		padding: var(--spacing-1);
 		list-style: none;

@@ -19,6 +19,7 @@ export const fr: MessageSchema = {
 		navAriaLabel: 'Navigation principale',
 		brandHomeAriaLabel: 'Accueil memenow',
 		mastheadCta: 'Ouvrir YinYang',
+		opensInNewTab: 's’ouvre dans un nouvel onglet',
 		footerTagline: 'Un compagnon d’IA qui vous connaît',
 		sponsorsLabel: 'Sponsors',
 		studioRegion: 'Delaware, États-Unis',

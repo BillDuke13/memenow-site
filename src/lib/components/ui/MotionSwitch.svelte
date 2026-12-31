@@ -1,29 +1,33 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { startLenis, stopLenis } from '$lib/utils/motion';
+	import { prefersReducedMotion, startLenis, stopLenis } from '$lib/utils/motion';
 	import { useMessages } from '$lib/i18n';
 
 	const messages = useMessages();
 	const labels = $derived(messages().common.motion);
 
-	// `data-motion` on <html> is the single runtime source of truth: the app.html
-	// boot script seeds it from localStorage('memenow.motion') or the OS
-	// prefers-reduced-motion setting before first paint. This control flips it,
-	// persists the choice, and starts/stops Lenis to match. The matching CSS
-	// (tokens.css, components.css, world-layer.css, layout.css) settles reveals,
-	// parallax, and transitions under `:root[data-motion='reduced']`; cross-page
-	// View Transitions are gated in +layout.svelte. Because the attribute wins
-	// over the OS query, this toggle can both honor and override the OS setting.
+	// `data-motion` on <html> represents an explicit site override ('full' or
+	// 'reduced'). When absent, the page follows the OS `prefers-reduced-motion`
+	// media query live across CSS (`:root:not([data-motion])`), `prefersReducedMotion()`,
+	// WorldScene, and Lenis. Clicking this control writes an explicit override so
+	// deliberate user intent stays sticky across OS changes.
 	let reduced = $state(false);
 
 	onMount(() => {
-		const pref = document.documentElement.getAttribute('data-motion');
-		reduced =
-			pref === 'reduced'
-				? true
-				: pref === 'full'
-					? false
-					: window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		reduced = prefersReducedMotion();
+
+		const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+		const onMediaChange = (event: MediaQueryListEvent) => {
+			if (document.documentElement.hasAttribute('data-motion')) return;
+			reduced = event.matches;
+			if (reduced) {
+				stopLenis();
+			} else {
+				void startLenis();
+			}
+		};
+		media.addEventListener('change', onMediaChange);
+		return () => media.removeEventListener('change', onMediaChange);
 	});
 
 	function toggle(): void {

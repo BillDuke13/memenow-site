@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import MemenowMark from '$lib/components/brand/MemenowMark.svelte';
+	import ExternalLinkHint from '$lib/components/ui/ExternalLinkHint.svelte';
 	import { getFooterSections } from '$lib/data/navigation';
 	import {
 		LOCALE_META,
@@ -61,7 +62,7 @@
 							target={link.external ? '_blank' : undefined}
 							rel={link.external ? 'noopener noreferrer' : undefined}
 						>
-							{link.label}
+							{link.label}{#if link.external}<ExternalLinkHint label={common.opensInNewTab} />{/if}
 						</a>
 					{/each}
 				</div>
@@ -88,6 +89,7 @@
 								<path d={sponsor.iconPath} />
 							</svg>
 							<span class="c-footer__sponsor-wordmark">{sponsor.name}</span>
+							<ExternalLinkHint label={common.opensInNewTab} />
 						</a>
 					</li>
 				{/each}

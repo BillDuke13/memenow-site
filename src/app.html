@@ -27,35 +27,36 @@
 			(function () {
 				try {
 					var stored = localStorage.getItem('memenow.theme');
-					var theme =
-						stored === 'light' || stored === 'dark'
-							? stored
-							: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-								? 'dark'
-								: 'light';
+					var explicit = stored === 'light' || stored === 'dark';
+					var theme = explicit
+						? stored
+						: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+							? 'dark'
+							: 'light';
 					document.documentElement.setAttribute('data-theme', theme);
+					document.documentElement.setAttribute('data-theme-source', explicit ? 'user' : 'system');
+					var color = theme === 'dark' ? '#0e1523' : '#f2f5f9';
+					var metas = document.querySelectorAll('meta[name="theme-color"]');
+					for (var i = 0; i < metas.length; i++) {
+						metas[i].setAttribute('content', color);
+					}
 				} catch (_e) {
 					// Ignore storage failures (private mode, etc).
 				}
 			})();
 		</script>
-		<!-- Motion-preference boot. Unlike data-theme, <html> ships NO static
-		     data-motion: its absence is exactly what lets the CSS
-		     `:root:not([data-motion])` fallback honor the OS prefers-reduced-motion
-		     query when scripting is off. With scripting on, this writes the attribute
-		     (stored choice, else the OS setting) before first paint, and from then on
-		     the attribute is the single source of truth (see tokens.css + motion.ts). -->
+		<!-- Motion-preference boot. <html> ships NO static data-motion, and this
+		     boot script writes data-motion ONLY when an explicit stored user
+		     override exists ('full' or 'reduced'). Leaving the attribute absent
+		     when unoverridden lets CSS `:root:not([data-motion])` and JS
+		     `prefersReducedMotion()` track OS prefers-reduced-motion live. -->
 		<script>
 			(function () {
 				try {
 					var stored = localStorage.getItem('memenow.motion');
-					var motion =
-						stored === 'full' || stored === 'reduced'
-							? stored
-							: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-								? 'reduced'
-								: 'full';
-					document.documentElement.setAttribute('data-motion', motion);
+					if (stored === 'full' || stored === 'reduced') {
+						document.documentElement.setAttribute('data-motion', stored);
+					}
 				} catch (_e) {
 					// Ignore storage failures (private mode, etc).
 				}

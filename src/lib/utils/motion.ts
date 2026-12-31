@@ -180,23 +180,44 @@ export function reveal(node: HTMLElement, options: RevealOptions = {}) {
 		}
 	}
 
-	node.dataset.revealed = 'false';
+	// Fail open to the visible resting state if IntersectionObserver is absent.
+	if (typeof IntersectionObserver === 'undefined') {
+		node.dataset.revealed = 'true';
+		return { destroy() {} };
+	}
 
-	const io = new IntersectionObserver(
-		([entry]) => {
-			if (entry.isIntersecting) {
-				node.dataset.revealed = 'true';
-				io.disconnect();
-			}
-		},
-		{ threshold, rootMargin }
-	);
+	let io: IntersectionObserver | null = null;
+	const onFocusIn = () => {
+		node.dataset.revealed = 'true';
+		io?.disconnect();
+		node.removeEventListener('focusin', onFocusIn);
+	};
 
-	io.observe(node);
+	try {
+		io = new IntersectionObserver(
+			([entry]) => {
+				if (entry.isIntersecting) {
+					node.dataset.revealed = 'true';
+					io?.disconnect();
+					node.removeEventListener('focusin', onFocusIn);
+				}
+			},
+			{ threshold, rootMargin }
+		);
+		node.dataset.revealed = 'false';
+		node.addEventListener('focusin', onFocusIn);
+		io.observe(node);
+	} catch {
+		node.dataset.revealed = 'true';
+		node.removeEventListener('focusin', onFocusIn);
+		io?.disconnect();
+		return { destroy() {} };
+	}
 
 	return {
 		destroy() {
-			io.disconnect();
+			io?.disconnect();
+			node.removeEventListener('focusin', onFocusIn);
 		}
 	};
 }

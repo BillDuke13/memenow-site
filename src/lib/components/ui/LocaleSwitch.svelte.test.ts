@@ -61,4 +61,15 @@ describe('LocaleSwitch', () => {
 		details.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		expect(details.open).toBe(false);
 	});
+
+	it('bounds list height with vertical scrolling so all 7 options stay reachable', async () => {
+		const { screen, details } = await mount();
+		await screen.getByLabelText('Change language').click();
+		const list = details.querySelector<HTMLElement>('.c-locale-menu__list');
+		expect(list).not.toBeNull();
+		const styles = getComputedStyle(list!);
+		expect(styles.overflowY).toBe('auto');
+		expect(styles.maxBlockSize).not.toBe('none');
+		expect(styles.maxInlineSize).not.toBe('none');
+	});
 });

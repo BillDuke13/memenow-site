@@ -245,11 +245,20 @@
 	width: 100%;
 	max-width: 100%;
 	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	-webkit-overflow-scrolling: touch;
 	margin-top: clamp(1.5rem, 3vh, 2.5rem);
+	border-radius: var(--radius-sm);
+}
+
+.c-comparison:focus-visible {
+	outline: 2px solid var(--border-focus);
+	outline-offset: 4px;
 }
 
 .c-comparison__table {
 	width: 100%;
+	min-width: 30rem;
 	border-collapse: collapse;
 	font-size: var(--type-small);
 }
