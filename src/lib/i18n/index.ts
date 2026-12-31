@@ -19,8 +19,13 @@ export { createI18nContext, provideI18n, useLocale, useMessages } from './locale
 export type { I18nContext, LocaleGetter, MessagesGetter } from './locale.svelte';
 export {
 	decideLocaleRedirect,
+	getXDefaultPath,
 	isLocaleSegment,
+	LOCALE_COOKIE_NAME,
+	LOCALE_COOKIE_OPTIONS,
 	negotiateLocale,
+	normalizePath,
+	resolveActiveHash,
 	resolveLanguageTag,
 	stripLocalePrefix,
 	switchLocalePath,

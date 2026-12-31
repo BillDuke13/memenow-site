@@ -1,12 +1,11 @@
 import type { RequestHandler } from './$types';
 import { SITEMAP_ROUTES } from '$lib/data/sitemap';
 import { SITE_ORIGIN } from '$lib/data/site';
-import { LOCALE_META, SUPPORTED_LOCALES, withLocale } from '$lib/i18n';
+import { getXDefaultPath, LOCALE_META, SUPPORTED_LOCALES, withLocale } from '$lib/i18n';
 
-// Every logical route is emitted once per locale, with mutual hreflang
-// alternates (BCP 47 values from the locale registry). x-default points at the
-// negotiating root (`/` redirects by cookie / Accept-Language), matching the
-// layout's <head> annotations.
+// Every indexable logical route is emitted once per locale, with mutual
+// hreflang alternates (BCP 47 values from the locale registry) and a
+// route-consistent x-default matching the layout's <head> annotations.
 export const GET: RequestHandler = () => {
 	const urls = SITEMAP_ROUTES.map(([path, lastmod]) => {
 		const alternates =
@@ -14,7 +13,7 @@ export const GET: RequestHandler = () => {
 				(locale) =>
 					`\t\t\t<xhtml:link rel="alternate" hreflang="${LOCALE_META[locale].hreflang}" href="${SITE_ORIGIN}${withLocale(path, locale)}" />`
 			).join('\n') +
-			`\n\t\t\t<xhtml:link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}/" />`;
+			`\n\t\t\t<xhtml:link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}${getXDefaultPath(path)}" />`;
 		return SUPPORTED_LOCALES.map(
 			(locale) =>
 				`\t<url>\n\t\t<loc>${SITE_ORIGIN}${withLocale(path, locale)}</loc>\n${alternates}\n\t\t<lastmod>${lastmod}</lastmod>\n\t</url>`

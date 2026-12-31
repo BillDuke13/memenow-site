@@ -81,13 +81,25 @@ export function stopLenis(): void {
 	lenisInstance = null;
 }
 
+function findTarget(selector: string): HTMLElement | null {
+	if (typeof document === 'undefined' || !selector) return null;
+	if (selector.startsWith('#')) {
+		const byId = document.getElementById(selector.slice(1));
+		if (byId) return byId;
+	}
+	try {
+		return document.querySelector<HTMLElement>(selector);
+	} catch {
+		return null;
+	}
+}
+
 /**
  * Scroll smoothly to an in-page element selector, cooperating with Lenis when
  * active and falling back to native scrollIntoView (honoring reduced motion).
  */
 export function scrollToTarget(selector: string): boolean {
-	if (typeof document === 'undefined') return false;
-	const target = document.querySelector<HTMLElement>(selector);
+	const target = findTarget(selector);
 	if (!target) return false;
 	if (lenisInstance && !prefersReducedMotion()) {
 		lenisInstance.scrollTo(target);
@@ -97,6 +109,23 @@ export function scrollToTarget(selector: string): boolean {
 			block: 'start'
 		});
 	}
+	return true;
+}
+
+/**
+ * Move sequential keyboard focus to an in-page fragment target without causing
+ * a second scroll jump. Mirrors AppShell's skip-link pattern: non-interactive
+ * landmark sections receive `tabindex="-1"` so screen readers announce the
+ * section and the next Tab advances into its interactive controls.
+ */
+export function focusHashTarget(selector: string): boolean {
+	const target = findTarget(selector);
+	if (!target) return false;
+	if (!target.hasAttribute('tabindex')) {
+		target.setAttribute('tabindex', '-1');
+		target.dataset.scrollTarget = 'true';
+	}
+	target.focus({ preventScroll: true });
 	return true;
 }
 

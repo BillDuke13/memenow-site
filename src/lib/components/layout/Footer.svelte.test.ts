@@ -4,10 +4,13 @@ import { createI18nContext, SUPPORTED_LOCALES } from '$lib/i18n';
 import { zh } from '$lib/i18n/dictionaries/zh';
 import Footer from './Footer.svelte';
 
+const mockPage = vi.hoisted(() => ({
+	url: new URL('https://memenow.xyz/zh/company'),
+	state: {} as App.PageState
+}));
+
 vi.mock('$app/state', () => ({
-	page: {
-		url: new URL('https://memenow.xyz/zh/company')
-	}
+	page: mockPage
 }));
 
 describe('Footer', () => {
@@ -70,5 +73,45 @@ describe('Footer', () => {
 		const currentLangs = langLinks.filter((a) => a.getAttribute('aria-current') === 'true');
 		expect(currentLangs).toHaveLength(1);
 		expect(currentLangs[0].getAttribute('href')).toBe('/zh/company');
+	});
+
+	it('prefers reactive ScrollCue page.state.scrollHash until a real URL hash navigation supersedes it', async () => {
+		mockPage.url = new URL('https://memenow.xyz/zh/company#studio');
+		mockPage.state = {
+			scrollHash: '#timeline',
+			scrollHashFromUrl: 'https://memenow.xyz/zh/company#studio'
+		};
+		try {
+			const screen = await render(Footer, {
+				context: createI18nContext({ locale: () => 'zh', messages: () => zh })
+			});
+			const langLinks = [...(screen.container as HTMLElement).querySelectorAll('a[hreflang]')];
+			expect(langLinks.map((a) => a.getAttribute('href'))).toEqual(
+				SUPPORTED_LOCALES.map((loc) => `/${loc}/company#timeline`)
+			);
+		} finally {
+			mockPage.url = new URL('https://memenow.xyz/zh/company');
+			mockPage.state = {};
+		}
+	});
+
+	it('falls back to page.url.hash once a native hash navigation updates page.url', async () => {
+		mockPage.url = new URL('https://memenow.xyz/zh/company#principles');
+		mockPage.state = {
+			scrollHash: '#timeline',
+			scrollHashFromUrl: 'https://memenow.xyz/zh/company#studio'
+		};
+		try {
+			const screen = await render(Footer, {
+				context: createI18nContext({ locale: () => 'zh', messages: () => zh })
+			});
+			const langLinks = [...(screen.container as HTMLElement).querySelectorAll('a[hreflang]')];
+			expect(langLinks.map((a) => a.getAttribute('href'))).toEqual(
+				SUPPORTED_LOCALES.map((loc) => `/${loc}/company#principles`)
+			);
+		} finally {
+			mockPage.url = new URL('https://memenow.xyz/zh/company');
+			mockPage.state = {};
+		}
 	});
 });

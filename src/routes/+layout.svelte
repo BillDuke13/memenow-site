@@ -5,7 +5,7 @@
 	import '@fontsource-variable/newsreader/opsz.css';
 	import '@fontsource-variable/inter/opsz.css';
 	import { onMount } from 'svelte';
-	import { onNavigate } from '$app/navigation';
+	import { afterNavigate, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import './layout.css';
 	import AppShell from '$lib/components/layout/AppShell.svelte';
@@ -19,7 +19,9 @@
 	} from '$lib/utils/motion';
 	import { resolveRouteFamily } from '$lib/utils/route-family';
 	import {
+		getXDefaultPath,
 		LOCALE_META,
+		normalizePath,
 		SUPPORTED_LOCALES,
 		provideI18n,
 		stripLocalePrefix,
@@ -40,17 +42,21 @@
 	// the page. noindex routes still get a canonical, which is valid.
 	const canonical = $derived(new URL(page.url.pathname, SITE_ORIGIN).href);
 
-	// hreflang/og:locale sets, emitted only on locale-prefixed URLs — a
-	// prefix-less 404 must not claim alternates. x-default points at the
-	// negotiating root (`/` redirects by cookie / Accept-Language).
-	const barePath = $derived(stripLocalePrefix(page.url.pathname).path);
-	const isLocalizedUrl = $derived(stripLocalePrefix(page.url.pathname).locale !== null);
+	// hreflang/og:locale sets, emitted only on non-error locale-prefixed URLs —
+	// a prefix-less or localized 404 must not advertise nonexistent alternates.
+	// x-default points to the same logical route in the international fallback
+	// locale (while the homepage keeps the negotiating root `/`).
+	const barePath = $derived(normalizePath(stripLocalePrefix(page.url.pathname).path));
+	const isLocalizedUrl = $derived(
+		stripLocalePrefix(page.url.pathname).locale !== null && page.status < 400
+	);
 	const alternates = $derived(
 		SUPPORTED_LOCALES.map((locale) => ({
 			hreflang: LOCALE_META[locale].hreflang,
 			href: new URL(withLocale(barePath, locale), SITE_ORIGIN).href
 		}))
 	);
+	const xDefaultHref = $derived(new URL(getXDefaultPath(barePath), SITE_ORIGIN).href);
 	const ogLocale = $derived(LOCALE_META[data.locale].ogLocale);
 	const ogLocaleAlternates = $derived(
 		SUPPORTED_LOCALES.filter((locale) => locale !== data.locale).map(
@@ -59,6 +65,7 @@
 	);
 
 	let scrollProgress = $state(0);
+	let localePersistController: AbortController | null = null;
 
 	onMount(() => {
 		startLenis();
@@ -84,6 +91,8 @@
 		window.addEventListener('resize', onScroll, { passive: true });
 
 		return () => {
+			localePersistController?.abort();
+			localePersistController = null;
 			stopLenis();
 			window.removeEventListener('scroll', onScroll);
 			window.removeEventListener('resize', onScroll);
@@ -125,6 +134,30 @@
 		});
 	});
 
+	// Persist committed SPA locale switches via the server-owned HttpOnly cookie.
+	// Hover-preloads never fire afterNavigate, and popstate (back/forward) is
+	// excluded so historical navigation does not silently overwrite the active
+	// preference. Full document loads persist directly in hooks.server.ts.
+	afterNavigate(({ from, to, type }) => {
+		if (!from || !to || (type !== 'link' && type !== 'goto')) return;
+		const fromLocale = stripLocalePrefix(from.url.pathname).locale;
+		const toLocale = stripLocalePrefix(to.url.pathname).locale;
+		if (!toLocale || toLocale === fromLocale) return;
+		localePersistController?.abort();
+		const controller = new AbortController();
+		localePersistController = controller;
+		void fetch('/api/locale', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ locale: toLocale }),
+			credentials: 'same-origin',
+			keepalive: true,
+			signal: controller.signal
+		}).catch(() => {
+			// Best-effort preference persistence; never block or fail navigation.
+		});
+	});
+
 	$effect(() => {
 		if (typeof document === 'undefined') return;
 		// SSR seeds both attributes via hooks.server.ts; this effect is the SPA
@@ -142,7 +175,7 @@
 		{#each alternates as alternate (alternate.hreflang)}
 			<link rel="alternate" hreflang={alternate.hreflang} href={alternate.href} />
 		{/each}
-		<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}/" />
+		<link rel="alternate" hreflang="x-default" href={xDefaultHref} />
 		<meta property="og:locale" content={ogLocale} />
 		{#each ogLocaleAlternates as alternate (alternate)}
 			<meta property="og:locale:alternate" content={alternate} />

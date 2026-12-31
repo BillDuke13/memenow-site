@@ -3,6 +3,7 @@
 	import { getHomeLink, getPrimaryNav, type NavLink } from '$lib/data/navigation';
 	import {
 		LOCALE_META,
+		resolveActiveHash,
 		SUPPORTED_LOCALES,
 		switchLocalePath,
 		useLocale,
@@ -19,10 +20,11 @@
 	const home = $derived(getHomeLink(current, common));
 	const nav = $derived(getPrimaryNav(current, common));
 
+	const activeHash = $derived(resolveActiveHash(page.url, page.state));
 	const localeOptions = $derived(
 		SUPPORTED_LOCALES.map((target) => ({
 			locale: target,
-			href: switchLocalePath(page.url.pathname, page.url.search, target),
+			href: switchLocalePath(page.url.pathname, page.url.search, target, activeHash),
 			name: LOCALE_META[target].nativeName,
 			hreflang: LOCALE_META[target].hreflang,
 			lang: LOCALE_META[target].htmlLang

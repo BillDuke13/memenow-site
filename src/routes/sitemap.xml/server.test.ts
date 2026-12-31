@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GET } from './+server';
 import { SITEMAP_ROUTES as ROUTES } from '$lib/data/sitemap';
-import { SUPPORTED_LOCALES, withLocale } from '$lib/i18n';
+import { getXDefaultPath, SUPPORTED_LOCALES, withLocale } from '$lib/i18n';
 
 const BASE = 'https://memenow.xyz';
 
@@ -16,9 +16,10 @@ describe('GET /sitemap.xml', () => {
 		expect(response.headers.get('cache-control')).toBe('public, max-age=3600');
 	});
 
-	it('lists every route in every supported locale exactly once', async () => {
+	it('lists only the 28 indexable marketing URLs and excludes noindex legal routes', async () => {
 		const response = await invoke();
 		const body = await response.text();
+		expect(ROUTES.length).toBe(4);
 		for (const [path] of ROUTES) {
 			for (const locale of SUPPORTED_LOCALES) {
 				const loc = `${BASE}${withLocale(path, locale)}`;
@@ -26,6 +27,8 @@ describe('GET /sitemap.xml', () => {
 				expect(occurrences, `expected exactly one entry for ${loc}`).toBe(1);
 			}
 		}
+		expect(body).not.toContain('/privacy</loc>');
+		expect(body).not.toContain('/terms</loc>');
 	});
 
 	it('emits ISO date stamps for lastmod', async () => {
@@ -52,18 +55,24 @@ describe('GET /sitemap.xml', () => {
 		}
 	});
 
-	it('annotates every url with BCP 47 alternates for each locale plus x-default', async () => {
+	it('annotates every url with BCP 47 alternates for each locale plus route-consistent x-default', async () => {
 		const response = await invoke();
 		const body = await response.text();
 		const urlBlocks = body.match(/<url>[\s\S]*?<\/url>/g) ?? [];
 		expect(urlBlocks.length).toBe(ROUTES.length * SUPPORTED_LOCALES.length);
-		for (const block of urlBlocks) {
-			expect(block.match(/<xhtml:link /g)?.length).toBe(SUPPORTED_LOCALES.length + 1);
-			for (const hreflang of ['zh-Hans', 'zh-Hant', 'en', 'ja', 'ko', 'es', 'fr']) {
-				expect(block).toContain(`hreflang="${hreflang}"`);
+		for (const [path] of ROUTES) {
+			const expectedXDefault = `${BASE}${getXDefaultPath(path)}`;
+			for (const locale of SUPPORTED_LOCALES) {
+				const loc = `${BASE}${withLocale(path, locale)}`;
+				const block = urlBlocks.find((b) => b.includes(`<loc>${loc}</loc>`));
+				expect(block, `missing block for ${loc}`).toBeDefined();
+				expect(block!.match(/<xhtml:link /g)?.length).toBe(SUPPORTED_LOCALES.length + 1);
+				for (const hreflang of ['zh-Hans', 'zh-Hant', 'en', 'ja', 'ko', 'es', 'fr']) {
+					expect(block).toContain(`hreflang="${hreflang}"`);
+				}
+				expect(block).toContain(`hreflang="zh-Hant" href="${BASE}/zh-TW`);
+				expect(block).toContain(`hreflang="x-default" href="${expectedXDefault}"`);
 			}
-			expect(block).toContain(`hreflang="zh-Hant" href="${BASE}/zh-TW`);
-			expect(block).toContain(`hreflang="x-default" href="${BASE}/"`);
 		}
 	});
 
