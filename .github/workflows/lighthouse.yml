@@ -112,7 +112,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected="$(node -p 'const pm = require("./package.json").packageManager || ""; const m = pm.match(/^pnpm@(\d+\.\d+\.\d+)$/); if (!m) process.exit(1); m[1]')"
+          expected="$(node -p 'const pm = require("./package.json").packageManager || ""; const m = pm.match(/^pnpm@(\d+\.\d+\.\d+)(?:\+sha(?:256|512)\.[0-9a-f]+)?$/); if (!m) { console.error("::error::Invalid or unsupported packageManager field:", pm); process.exit(1); } m[1]')"
           npm install --global "pnpm@${expected}"
           observed="$(npm_config_manage_package_manager_versions=false pnpm --version)"
           if [ "$observed" != "$expected" ]; then
@@ -147,8 +147,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pnpm exec wrangler dev --port 8787 --local --ip 127.0.0.1 \
-            > wrangler-dev-mobile.log 2>&1 &
+          setsid pnpm exec wrangler dev --port 8787 --local --ip 127.0.0.1 \
+            </dev/null > wrangler-dev-mobile.log 2>&1 &
           echo "$!" > .wrangler-dev-mobile.pid
 
       - name: Wait for local worker
@@ -173,9 +173,15 @@ jobs:
           )
           tmp_body="${RUNNER_TEMP:-/tmp}/smoke-body.html"
           for route in "${routes[@]}"; do
-            code="$(curl --silent --show-error --output "$tmp_body" --write-out '%{http_code}' "http://127.0.0.1:8787${route}")"
+            locale="${route#/}"
+            locale="${locale%%/*}"
+            code="$(curl --silent --show-error --connect-timeout 5 --max-time 20 --output "$tmp_body" --write-out '%{http_code}' "http://127.0.0.1:8787${route}")"
             if [ "$code" != "200" ]; then
               echo "::error::Smoke check failed for ${route}: HTTP ${code}"
+              exit 1
+            fi
+            if ! grep -Fq "lang=\"${locale}\"" "$tmp_body"; then
+              echo "::error::Smoke check failed for ${route}: missing lang=\"${locale}\""
               exit 1
             fi
             if ! grep -q '<h1' "$tmp_body"; then
@@ -186,7 +192,7 @@ jobs:
               echo "::error::Smoke check failed for ${route}: missing YinYang CTA link"
               exit 1
             fi
-            echo "OK ${code} ${route}"
+            echo "OK ${code} ${route} (lang=${locale})"
           done
 
       - name: Run mobile Lighthouse CI
@@ -216,11 +222,24 @@ jobs:
             "/ja/products",
             "/fr"
           ];
-          const expectedRuns = 3;
+          const normalizeRoute = (rawUrl) => {
+            const p = new URL(rawUrl).pathname;
+            return p.length > 1 ? p.replace(/\/+$/, "") : p;
+          };
+          let expectedRuns = 3;
+          try {
+            const cfg = JSON.parse(fs.readFileSync("lighthouserc.mobile.json", "utf8"));
+            if (typeof cfg?.ci?.collect?.numberOfRuns === "number" && cfg.ci.collect.numberOfRuns > 0) {
+              expectedRuns = cfg.ci.collect.numberOfRuns;
+            }
+          } catch {
+            // Fall back to 3 if config cannot be read.
+          }
           const lhciDir = ".lighthouseci";
           const runsByRoute = new Map(expectedRoutes.map((r) => [r, []]));
           let lhVersion = "UNKNOWN";
           let formFactor = "UNKNOWN";
+          let disableStorageReset = "UNKNOWN";
           if (fs.existsSync(lhciDir)) {
             const files = fs
               .readdirSync(lhciDir)
@@ -231,13 +250,19 @@ jobs:
                 const lhr = JSON.parse(fs.readFileSync(path.join(lhciDir, file), "utf8"));
                 if (lhr.lighthouseVersion) lhVersion = lhr.lighthouseVersion;
                 if (lhr.configSettings?.formFactor) formFactor = lhr.configSettings.formFactor;
+                if (typeof lhr.configSettings?.disableStorageReset === "boolean") {
+                  disableStorageReset = String(lhr.configSettings.disableStorageReset);
+                }
                 if (lhr.runtimeError && lhr.runtimeError.code && lhr.runtimeError.code !== "NO_ERROR") {
                   continue;
                 }
-                const rawUrl = lhr.requestedUrl || lhr.finalDisplayedUrl || lhr.finalUrl;
-                if (!rawUrl) continue;
-                const route = new URL(rawUrl).pathname;
-                if (runsByRoute.has(route)) runsByRoute.get(route).push(lhr);
+                const finalRaw = lhr.finalDisplayedUrl || lhr.finalUrl || lhr.requestedUrl;
+                if (!finalRaw) continue;
+                const finalRoute = normalizeRoute(finalRaw);
+                if (lhr.requestedUrl && normalizeRoute(lhr.requestedUrl) !== finalRoute) {
+                  continue;
+                }
+                if (runsByRoute.has(finalRoute)) runsByRoute.get(finalRoute).push(lhr);
               } catch {
                 // Skip unreadable or partial LHR files; missing routes report UNKNOWN.
               }
@@ -261,8 +286,8 @@ jobs:
             "### Mobile Lighthouse Receipt (Cold Cache, Median of Runs)",
             "",
             "- Commit: `" + (process.env.GITHUB_SHA || "local") + "`",
-            "- Lighthouse: `" + lhVersion + "` (`formFactor: " + formFactor + "`, `disableStorageReset: false`, `--disable-gpu`)",
-            "- Note: Synthetic lab metrics (TBT is a lab proxy, not field INP). Missing or errored runs report `UNKNOWN`.",
+            "- Lighthouse: `" + lhVersion + "` (`formFactor: " + formFactor + "`, `disableStorageReset: " + disableStorageReset + "`)",
+            "- Note: Synthetic lab metrics (TBT is a lab proxy, not field INP). Missing, redirected, or errored runs report `UNKNOWN`.",
             "",
             "| Route | Runs | Perf | A11y | BP | SEO | LCP (ms) | CLS | TBT (ms) | FCP (ms) | Transfer (KB) |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
@@ -288,9 +313,17 @@ jobs:
         if: always()
         shell: bash
         run: |
+          set -euo pipefail
           if [ -f .wrangler-dev-mobile.pid ]; then
             pid="$(cat .wrangler-dev-mobile.pid)"
-            kill "$pid" 2>/dev/null || true
+            kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+            for _ in 1 2 3 4 5; do
+              if ! kill -0 -- "-$pid" 2>/dev/null && ! kill -0 "$pid" 2>/dev/null; then
+                break
+              fi
+              sleep 0.5
+            done
+            kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
           fi
 
       - name: Upload mobile Lighthouse artifacts

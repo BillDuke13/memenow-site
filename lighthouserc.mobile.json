@@ -5,7 +5,7 @@
 			"settings": {
 				"formFactor": "mobile",
 				"disableStorageReset": false,
-				"chromeFlags": "--no-sandbox --headless=new --disable-gpu"
+				"chromeFlags": "--no-sandbox --disable-gpu"
 			}
 		},
 		"assert": {
