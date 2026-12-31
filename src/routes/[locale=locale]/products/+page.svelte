@@ -2,6 +2,7 @@
 	import EditorialHero from '$lib/components/home/EditorialHero.svelte';
 	import Chapter from '$lib/components/home/Chapter.svelte';
 	import ArtifactCta from '$lib/components/ui/ArtifactCta.svelte';
+	import ExternalLinkHint from '$lib/components/ui/ExternalLinkHint.svelte';
 	import TierGrid from '$lib/components/editorial/TierGrid.svelte';
 	import { useLocale, useMessages } from '$lib/i18n';
 	import { SITE_ORIGIN, yinyangAppHref } from '$lib/data/site';
@@ -11,6 +12,7 @@
 	const messages = useMessages();
 	const t = $derived(messages().products);
 	const catalog = $derived(messages().catalog);
+	const opensInNewTab = $derived(messages().common.opensInNewTab);
 	const tiers = $derived(buildTierItems(catalog));
 </script>
 
@@ -94,7 +96,7 @@
 				rel="noopener noreferrer"
 				target="_blank"
 			>
-				{t.plans.sampleLink} →
+				{t.plans.sampleLink}<ExternalLinkHint label={opensInNewTab} />
 			</a>
 		</div>
 	{/snippet}

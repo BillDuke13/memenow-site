@@ -58,10 +58,45 @@ describe('reveal action — splitWords', () => {
 		expect(inners[2]?.style.getPropertyValue('--i')).toBe('2');
 	});
 
-	it('marks the node as un-revealed pending intersection', () => {
+	it('marks the node as un-revealed pending intersection and reveals immediately on focusin', () => {
 		const node = mount('Hello world');
-		reveal(node, { splitWords: true });
+		const link = document.createElement('a');
+		link.href = '#test';
+		link.textContent = 'Focus me';
+		node.appendChild(link);
+		const action = reveal(node);
 		expect(node.dataset.revealed).toBe('false');
+
+		link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+		expect(node.dataset.revealed).toBe('true');
+		action.destroy();
+	});
+
+	it('stays revealed immediately if a descendant already holds focus before hydration', () => {
+		const node = mount('Already focused');
+		const link = document.createElement('a');
+		link.href = '#focused';
+		link.textContent = 'Pre-focused link';
+		node.appendChild(link);
+		link.focus();
+		expect(document.activeElement).toBe(link);
+
+		const action = reveal(node);
+		expect(node.dataset.revealed).toBe('true');
+		action.destroy();
+	});
+
+	it('fails open to revealed when IntersectionObserver is unavailable', () => {
+		const originalIO = globalThis.IntersectionObserver;
+		// @ts-expect-error simulating environment without IntersectionObserver
+		globalThis.IntersectionObserver = undefined;
+		try {
+			const node = mount('Visible fallback');
+			reveal(node);
+			expect(node.dataset.revealed).toBe('true');
+		} finally {
+			globalThis.IntersectionObserver = originalIO;
+		}
 	});
 });
 

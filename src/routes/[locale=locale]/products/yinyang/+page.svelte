@@ -2,6 +2,7 @@
 	import EditorialHero from '$lib/components/home/EditorialHero.svelte';
 	import Chapter from '$lib/components/home/Chapter.svelte';
 	import ArtifactCta from '$lib/components/ui/ArtifactCta.svelte';
+	import ExternalLinkHint from '$lib/components/ui/ExternalLinkHint.svelte';
 	import ComparisonTable from '$lib/components/editorial/ComparisonTable.svelte';
 	import { useLocale, useMessages } from '$lib/i18n';
 	import { SITE_ORIGIN, yinyangAppHref } from '$lib/data/site';
@@ -11,6 +12,7 @@
 	const messages = useMessages();
 	const t = $derived(messages().productYinyang);
 	const catalog = $derived(messages().catalog);
+	const opensInNewTab = $derived(messages().common.opensInNewTab);
 	const platforms = $derived(
 		YINYANG_PLATFORMS.map((platform) => ({
 			...platform,
@@ -112,7 +114,7 @@
 				rel="noopener noreferrer"
 				target="_blank"
 			>
-				{t.platforms.sampleLink} →
+				{t.platforms.sampleLink}<ExternalLinkHint label={opensInNewTab} />
 			</a>
 		</div>
 	{/snippet}

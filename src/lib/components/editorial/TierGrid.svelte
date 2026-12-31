@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { reveal } from '$lib/utils/motion';
 	import { cn } from '$lib/utils/cn';
+	import { useMessages } from '$lib/i18n';
+	import ExternalLinkHint from '$lib/components/ui/ExternalLinkHint.svelte';
 
 	export interface TierItem {
 		id: string;
@@ -17,10 +19,20 @@
 	interface Props {
 		items: readonly TierItem[];
 		disclaimer?: string;
+		newTabLabel?: string;
 		class?: string;
 	}
 
-	let { items, disclaimer, class: className }: Props = $props();
+	let { items, disclaimer, newTabLabel, class: className }: Props = $props();
+	let messages: ReturnType<typeof useMessages> | null = null;
+	try {
+		messages = useMessages();
+	} catch {
+		// Allow isolated component renders without i18n context.
+	}
+	const resolvedNewTabLabel = $derived(
+		newTabLabel ?? messages?.().common.opensInNewTab ?? 'opens in a new tab'
+	);
 </script>
 
 <div class={cn('c-tier-grid', className)}>
@@ -45,7 +57,7 @@
 						target="_blank"
 						rel="noopener noreferrer"
 					>
-						{item.ctaLabel} →
+						{item.ctaLabel}<ExternalLinkHint label={resolvedNewTabLabel} />
 					</a>
 				</div>
 			{/if}

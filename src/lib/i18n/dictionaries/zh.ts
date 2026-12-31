@@ -28,6 +28,7 @@ export const zh = {
 		navAriaLabel: '主导航',
 		brandHomeAriaLabel: 'memenow 首页',
 		mastheadCta: '打开 YinYang',
+		opensInNewTab: '在新标签页打开',
 		footerTagline: '懂你的 AI 伙伴',
 		sponsorsLabel: '赞助商',
 		studioRegion: '美国特拉华州',

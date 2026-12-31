@@ -31,6 +31,8 @@
 		}))
 	);
 
+	const normalizedPathname = $derived(page.url.pathname.replace(/\/+$/, '') || '/');
+
 	function matches(path: string, pathname: string): boolean {
 		// The locale root is the home link — exact match only, or it would be
 		// "current" on every page of that locale.
@@ -38,9 +40,13 @@
 		return pathname === path || pathname.startsWith(`${path}/`);
 	}
 
-	function isCurrent(link: NavLink): boolean {
+	function isExactPage(link: NavLink): boolean {
+		return normalizedPathname === link.href;
+	}
+
+	function isActiveSection(link: NavLink): boolean {
 		const candidates = link.match ?? [link.href];
-		return candidates.some((p) => matches(p, page.url.pathname));
+		return candidates.some((p) => matches(p, normalizedPathname));
 	}
 </script>
 
@@ -63,11 +69,21 @@
 
 	<span class="c-dock__divider" aria-hidden="true"></span>
 
-	<a class="c-dock__item" href={home.href} aria-current={isCurrent(home) ? 'page' : undefined}>
+	<a
+		class="c-dock__item"
+		href={home.href}
+		aria-current={isExactPage(home) ? 'page' : undefined}
+		data-active={isActiveSection(home) ? 'true' : undefined}
+	>
 		{home.label}
 	</a>
 	{#each nav as link (link.href)}
-		<a class="c-dock__item" href={link.href} aria-current={isCurrent(link) ? 'page' : undefined}>
+		<a
+			class="c-dock__item"
+			href={link.href}
+			aria-current={isExactPage(link) ? 'page' : undefined}
+			data-active={isActiveSection(link) ? 'true' : undefined}
+		>
 			{link.label}
 		</a>
 	{/each}

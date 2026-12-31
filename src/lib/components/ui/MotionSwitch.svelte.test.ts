@@ -90,4 +90,54 @@ describe('MotionSwitch', () => {
 			setItem.mockRestore();
 		}
 	});
+
+	it('tracks live OS prefers-reduced-motion changes while data-motion is absent, until explicit override', async () => {
+		document.documentElement.removeAttribute('data-motion');
+		const originalMatchMedia = window.matchMedia;
+		const listeners = new Set<(event: MediaQueryListEvent) => void>();
+		let reducedQuery = false;
+		window.matchMedia = vi.fn(
+			(query: string) =>
+				({
+					get matches() {
+						return reducedQuery && /reduce/.test(query);
+					},
+					media: query,
+					onchange: null,
+					addListener: () => {},
+					removeListener: () => {},
+					addEventListener: (_type: string, cb: EventListenerOrEventListenerObject) => {
+						if (typeof cb === 'function') listeners.add(cb as (e: MediaQueryListEvent) => void);
+					},
+					removeEventListener: (_type: string, cb: EventListenerOrEventListenerObject) => {
+						if (typeof cb === 'function') listeners.delete(cb as (e: MediaQueryListEvent) => void);
+					},
+					dispatchEvent: () => false
+				}) as MediaQueryList
+		) as typeof window.matchMedia;
+
+		try {
+			const screen = await render(MotionSwitch, { context });
+			await expect.element(screen.getByLabelText('减弱动效')).toBeInTheDocument();
+
+			reducedQuery = true;
+			for (const cb of listeners) cb({ matches: true } as MediaQueryListEvent);
+			expect(lenis.stop).toHaveBeenCalled();
+			expect(document.documentElement.hasAttribute('data-motion')).toBe(false);
+			expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+			await expect.element(screen.getByLabelText('允许动效')).toBeInTheDocument();
+
+			// Explicit click locks data-motion='full'; subsequent OS reduce changes stay ignored.
+			await screen.getByLabelText('允许动效').click();
+			expect(document.documentElement.getAttribute('data-motion')).toBe('full');
+			expect(lenis.start).toHaveBeenCalled();
+			lenis.stop.mockClear();
+
+			for (const cb of listeners) cb({ matches: true } as MediaQueryListEvent);
+			expect(lenis.stop).not.toHaveBeenCalled();
+			await expect.element(screen.getByLabelText('减弱动效')).toBeInTheDocument();
+		} finally {
+			window.matchMedia = originalMatchMedia;
+		}
+	});
 });

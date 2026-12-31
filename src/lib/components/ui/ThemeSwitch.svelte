@@ -1,28 +1,59 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { useMessages } from '$lib/i18n';
-
-	type Theme = 'light' | 'dark';
+	import {
+		applyEffectiveTheme,
+		THEME_STORAGE_KEY,
+		type Theme,
+		type ThemeSource
+	} from '$lib/utils/theme';
 
 	const messages = useMessages();
 	const labels = $derived(messages().common.theme);
 	let theme = $state<Theme>('light');
 
-	// app.html boot script seeds `data-theme` from localStorage or system pref.
-	// We sync once on mount and only update on explicit click — manual choice
-	// stays sticky across OS theme changes by design.
+	// app.html boot script seeds `data-theme`, `data-theme-source`, and
+	// `<meta name="theme-color">` before first paint. Sync once on mount, track
+	// OS `prefers-color-scheme` changes while following system (`source !== 'user'`),
+	// and keep explicit manual toggles sticky across OS theme flips.
 	onMount(() => {
-		const current = document.documentElement.getAttribute('data-theme');
-		theme = current === 'dark' ? 'dark' : 'light';
+		const root = document.documentElement;
+		const current = root.getAttribute('data-theme');
+		const sourceAttr = root.getAttribute('data-theme-source');
+		let stored: string | null = null;
+		try {
+			stored = localStorage.getItem(THEME_STORAGE_KEY);
+		} catch {
+			// Ignore storage read failures (private mode, blocked storage).
+		}
+		const media = window.matchMedia('(prefers-color-scheme: dark)');
+		const explicitStored = stored === 'light' || stored === 'dark' ? stored : null;
+		const source: ThemeSource = sourceAttr === 'user' || explicitStored ? 'user' : 'system';
+		if (explicitStored) {
+			theme = explicitStored;
+		} else if (source === 'system' && sourceAttr !== 'system') {
+			theme = media.matches ? 'dark' : 'light';
+		} else {
+			theme = current === 'dark' ? 'dark' : 'light';
+		}
+		applyEffectiveTheme(theme, source);
+
+		const onMediaChange = (event: MediaQueryListEvent) => {
+			if (document.documentElement.getAttribute('data-theme-source') === 'user') return;
+			theme = event.matches ? 'dark' : 'light';
+			applyEffectiveTheme(theme, 'system');
+		};
+		media.addEventListener('change', onMediaChange);
+		return () => media.removeEventListener('change', onMediaChange);
 	});
 
 	function toggle(): void {
 		theme = theme === 'light' ? 'dark' : 'light';
-		document.documentElement.setAttribute('data-theme', theme);
+		applyEffectiveTheme(theme, 'user');
 		try {
-			localStorage.setItem('memenow.theme', theme);
+			localStorage.setItem(THEME_STORAGE_KEY, theme);
 		} catch {
-			// Ignore storage failures (private mode, blocked storage).
+			// Ignore storage failures (private mode, blocked storage) — session choice stays active.
 		}
 	}
 </script>

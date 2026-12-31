@@ -19,6 +19,7 @@ export const ja: MessageSchema = {
 		navAriaLabel: 'メインナビゲーション',
 		brandHomeAriaLabel: 'memenow ホーム',
 		mastheadCta: 'YinYang を開く',
+		opensInNewTab: '新しいタブで開く',
 		footerTagline: 'あなたを理解する AI パートナー',
 		sponsorsLabel: 'スポンサー',
 		studioRegion: '米国デラウェア州',

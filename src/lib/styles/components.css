@@ -15,24 +15,36 @@
 
 [data-revealed] .reveal-word-inner {
 	display: inline-block;
-	transform: translateY(110%);
+	transform: translateY(0);
 	transition: transform var(--motion-duration-reveal) var(--motion-ease-reveal);
 	/* Cap the per-word stagger so a long heading still resolves promptly; words
 	   past the cap share the final delay instead of tailing off past ~1s. */
 	transition-delay: min(var(--i, 0) * var(--motion-stagger), 500ms);
 }
 
+[data-revealed='false'] .reveal-word-inner {
+	transform: translateY(110%);
+}
+
 [data-revealed='true'] .reveal-word-inner {
 	transform: translateY(0);
 }
 
+/* Resting baseline is always visible (SSR, no-JS, pre-hydration, or unsupported
+   IntersectionObserver). Hidden pre-reveal states opt in ONLY once the client
+   `reveal` action sets `data-revealed="false"`. */
 .reveal-fade {
-	opacity: 0;
-	transform: translateY(20px);
+	opacity: 1;
+	transform: none;
 	transition:
 		opacity var(--motion-duration-reveal) var(--motion-ease-reveal) var(--motion-delay-reveal-fade),
 		transform var(--motion-duration-reveal) var(--motion-ease-reveal)
 			var(--motion-delay-reveal-fade);
+}
+
+.reveal-fade[data-revealed='false'] {
+	opacity: 0;
+	transform: translateY(20px);
 }
 
 .reveal-fade[data-revealed='true'] {
@@ -41,12 +53,29 @@
 }
 
 .reveal-clip {
-	clip-path: inset(0 0 100% 0);
+	clip-path: none;
 	transition: clip-path var(--motion-duration-reveal-clip) var(--motion-ease-reveal-clip);
+}
+
+.reveal-clip[data-revealed='false'] {
+	clip-path: inset(0 0 100% 0);
 }
 
 .reveal-clip[data-revealed='true'] {
 	clip-path: inset(0);
+}
+
+/* Focused controls and their ancestors must remain immediately visible and
+   operable even before intersection completes (WCAG Focus Visible). */
+.reveal-fade:focus,
+.reveal-fade:focus-within,
+.reveal-clip:focus,
+.reveal-clip:focus-within,
+[data-revealed='false']:focus-within .reveal-word-inner {
+	transition: none;
+	opacity: 1;
+	transform: none;
+	clip-path: none;
 }
 
 /* Reduced motion: settle reveals/clips/image-zoom to their resting state.
@@ -56,6 +85,7 @@
 	:root:not([data-motion]) .reveal-fade,
 	:root:not([data-motion]) .reveal-clip,
 	:root:not([data-motion]) .c-chapter__media img {
+		animation: none !important;
 		transition: none !important;
 		transform: none !important;
 		clip-path: none !important;
@@ -67,6 +97,7 @@
 :root[data-motion='reduced'] .reveal-fade,
 :root[data-motion='reduced'] .reveal-clip,
 :root[data-motion='reduced'] .c-chapter__media img {
+	animation: none !important;
 	transition: none !important;
 	transform: none !important;
 	clip-path: none !important;
@@ -676,6 +707,16 @@
 		animation-timeline: view();
 		animation-range: entry 0% cover 30%;
 		transition: none;
+	}
+
+	.reveal-fade:focus,
+	.reveal-fade:focus-within,
+	.reveal-clip:focus,
+	.reveal-clip:focus-within {
+		animation: none;
+		opacity: 1;
+		transform: none;
+		clip-path: none;
 	}
 
 	@keyframes reveal-fade-up {

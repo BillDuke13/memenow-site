@@ -1,5 +1,6 @@
 <script lang="ts">
 	import MemenowMark from '$lib/components/brand/MemenowMark.svelte';
+	import ExternalLinkHint from '$lib/components/ui/ExternalLinkHint.svelte';
 	import { yinyangAppHref } from '$lib/data/site';
 	import { useLocale, useMessages } from '$lib/i18n';
 
@@ -14,7 +15,7 @@
 			<MemenowMark variant="lockup-horizontal" size="sm" eager />
 		</a>
 		<a class="c-masthead__action" href={yinyangAppHref()} target="_blank" rel="noopener noreferrer">
-			{common.mastheadCta} ↗
+			{common.mastheadCta}<ExternalLinkHint label={common.opensInNewTab} />
 		</a>
 	</div>
 </header>

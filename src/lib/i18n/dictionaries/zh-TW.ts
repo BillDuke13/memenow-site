@@ -19,6 +19,7 @@ export const zhTW: MessageSchema = {
 		navAriaLabel: '主導覽',
 		brandHomeAriaLabel: 'memenow 首頁',
 		mastheadCta: '開啟 YinYang',
+		opensInNewTab: '在新分頁開啟',
 		footerTagline: '懂你的 AI 夥伴',
 		sponsorsLabel: '贊助商',
 		studioRegion: '美國德拉瓦州',

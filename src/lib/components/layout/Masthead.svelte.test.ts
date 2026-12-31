@@ -13,7 +13,9 @@ describe('Masthead', () => {
 		const homeLink = screen.getByRole('link', { name: zh.common.brandHomeAriaLabel });
 		await expect.element(homeLink).toHaveAttribute('href', '/zh');
 
-		const appLink = screen.getByRole('link', { name: new RegExp(zh.common.mastheadCta) });
+		const appLink = screen.getByRole('link', {
+			name: `${zh.common.mastheadCta} (${zh.common.opensInNewTab})`
+		});
 		await expect.element(appLink).toHaveAttribute('href', 'https://yinyang.memenow.xyz');
 		await expect.element(appLink).toHaveAttribute('target', '_blank');
 		await expect.element(appLink).toHaveAttribute('rel', 'noopener noreferrer');
