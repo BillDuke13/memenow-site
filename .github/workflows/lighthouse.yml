@@ -107,3 +107,254 @@ jobs:
           path: wrangler-dev.log
           if-no-files-found: ignore
           retention-days: 7
+
+  audit-mobile:
+    name: Lighthouse CI (mobile & 7-locale smoke)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install and verify pinned pnpm
+        id: pnpm-setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="$(node -p 'const pm = require("./package.json").packageManager || ""; const m = pm.match(/^pnpm@(\d+\.\d+\.\d+)(?:\+sha(?:256|512)\.[0-9a-f]+)?$/); if (!m) { console.error("::error::Invalid or unsupported packageManager field:", pm); process.exit(1); } m[1]')"
+          npm install --global "pnpm@${expected}"
+          observed="$(npm_config_manage_package_manager_versions=false pnpm --version)"
+          if [ "$observed" != "$expected" ]; then
+            echo "::error::Expected pnpm ${expected}, observed ${observed}"
+            exit 1
+          fi
+          echo "version=${observed}" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve pnpm store path
+        id: pnpm-store
+        shell: bash
+        run: |
+          set -euo pipefail
+          store_path="$(pnpm store path --silent)"
+          echo "path=${store_path}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-pnpm-${{ steps.pnpm-setup.outputs.version }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-pnpm-${{ steps.pnpm-setup.outputs.version }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build production bundle
+        run: pnpm build
+
+      - name: Start Wrangler dev (local)
+        shell: bash
+        run: |
+          set -euo pipefail
+          setsid pnpm exec wrangler dev --port 8787 --local --ip 127.0.0.1 \
+            </dev/null > wrangler-dev-mobile.log 2>&1 &
+          echo "$!" > .wrangler-dev-mobile.pid
+
+      - name: Wait for local worker
+        run: npx --yes wait-on@9.5.1 http://127.0.0.1:8787 --timeout 60000
+
+      - name: Smoke check all 7 locales
+        shell: bash
+        run: |
+          set -euo pipefail
+          routes=(
+            /zh
+            /zh-TW
+            /en
+            /ja
+            /ko
+            /es
+            /fr
+            /en/products
+            /en/products/yinyang
+            /ja/products
+            /fr/products
+          )
+          tmp_body="${RUNNER_TEMP:-/tmp}/smoke-body.html"
+          for route in "${routes[@]}"; do
+            locale="${route#/}"
+            locale="${locale%%/*}"
+            code="$(curl --silent --show-error --connect-timeout 5 --max-time 20 --output "$tmp_body" --write-out '%{http_code}' "http://127.0.0.1:8787${route}")"
+            if [ "$code" != "200" ]; then
+              echo "::error::Smoke check failed for ${route}: HTTP ${code}"
+              exit 1
+            fi
+            if ! grep -Eq "<html[^>]*[[:space:]]lang=\"${locale}\"" "$tmp_body"; then
+              echo "::error::Smoke check failed for ${route}: missing <html lang=\"${locale}\">"
+              exit 1
+            fi
+            if ! grep -q '<h1' "$tmp_body"; then
+              echo "::error::Smoke check failed for ${route}: missing <h1>"
+              exit 1
+            fi
+            if ! grep -q 'https://yinyang\.memenow\.xyz' "$tmp_body"; then
+              echo "::error::Smoke check failed for ${route}: missing YinYang CTA link"
+              exit 1
+            fi
+            echo "OK ${code} ${route} (lang=${locale})"
+          done
+
+      - name: Run mobile Lighthouse CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes @lhci/cli@0.17.0 autorun \
+            --config=./lighthouserc.mobile.json \
+            --collect.url=http://127.0.0.1:8787/zh \
+            --collect.url=http://127.0.0.1:8787/en \
+            --collect.url=http://127.0.0.1:8787/en/products/yinyang \
+            --collect.url=http://127.0.0.1:8787/ja/products \
+            --collect.url=http://127.0.0.1:8787/fr
+
+      - name: Write mobile receipt summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'EOF'
+          const fs = require("fs");
+          const path = require("path");
+          const expectedRoutes = [
+            "/zh",
+            "/en",
+            "/en/products/yinyang",
+            "/ja/products",
+            "/fr"
+          ];
+          const normalizeRoute = (rawUrl) => {
+            const p = new URL(rawUrl).pathname;
+            return p.length > 1 ? p.replace(/\/+$/, "") : p;
+          };
+          let expectedRuns = 3;
+          try {
+            const cfg = JSON.parse(fs.readFileSync("lighthouserc.mobile.json", "utf8"));
+            if (typeof cfg?.ci?.collect?.numberOfRuns === "number" && cfg.ci.collect.numberOfRuns > 0) {
+              expectedRuns = cfg.ci.collect.numberOfRuns;
+            }
+          } catch {
+            // Fall back to 3 if config cannot be read.
+          }
+          const lhciDir = ".lighthouseci";
+          const runsByRoute = new Map(expectedRoutes.map((r) => [r, []]));
+          let lhVersion = "UNKNOWN";
+          let formFactor = "UNKNOWN";
+          let disableStorageReset = "UNKNOWN";
+          if (fs.existsSync(lhciDir)) {
+            const files = fs
+              .readdirSync(lhciDir)
+              .filter((f) => /^lhr-.*\.json$/.test(f))
+              .sort();
+            for (const file of files) {
+              try {
+                const lhr = JSON.parse(fs.readFileSync(path.join(lhciDir, file), "utf8"));
+                if (lhr.lighthouseVersion) lhVersion = lhr.lighthouseVersion;
+                if (lhr.configSettings?.formFactor) formFactor = lhr.configSettings.formFactor;
+                if (typeof lhr.configSettings?.disableStorageReset === "boolean") {
+                  disableStorageReset = String(lhr.configSettings.disableStorageReset);
+                }
+                if (lhr.runtimeError && lhr.runtimeError.code && lhr.runtimeError.code !== "NO_ERROR") {
+                  continue;
+                }
+                const finalRaw = lhr.finalDisplayedUrl || lhr.finalUrl || lhr.requestedUrl;
+                if (!finalRaw) continue;
+                const finalRoute = normalizeRoute(finalRaw);
+                if (lhr.requestedUrl && normalizeRoute(lhr.requestedUrl) !== finalRoute) {
+                  continue;
+                }
+                if (runsByRoute.has(finalRoute)) runsByRoute.get(finalRoute).push(lhr);
+              } catch {
+                // Skip unreadable or partial LHR files; missing routes report UNKNOWN.
+              }
+            }
+          }
+          const median = (values) => {
+            const valid = values.filter((v) => typeof v === "number" && Number.isFinite(v)).sort((a, b) => a - b);
+            if (valid.length === 0) return null;
+            const mid = Math.floor(valid.length / 2);
+            return valid.length % 2 === 1 ? valid[mid] : (valid[mid - 1] + valid[mid]) / 2;
+          };
+          const fmtPct = (runs, key) => {
+            const m = median(runs.map((r) => r.categories?.[key]?.score));
+            return m === null ? "UNKNOWN" : String(Math.round(m * 100));
+          };
+          const fmtAudit = (runs, id, scale = 1, digits = 0) => {
+            const m = median(runs.map((r) => r.audits?.[id]?.numericValue));
+            return m === null ? "UNKNOWN" : (m / scale).toFixed(digits);
+          };
+          const lines = [
+            "### Mobile Lighthouse Receipt (Cold Cache, Median of Runs)",
+            "",
+            "- Commit: `" + (process.env.GITHUB_SHA || "local") + "`",
+            "- Lighthouse: `" + lhVersion + "` (`formFactor: " + formFactor + "`, `disableStorageReset: " + disableStorageReset + "`)",
+            "- Note: Synthetic lab metrics (TBT is a lab proxy, not field INP). Missing, redirected, or errored runs report `UNKNOWN`.",
+            "",
+            "| Route | Runs | Perf | A11y | BP | SEO | LCP (ms) | CLS | TBT (ms) | FCP (ms) | Transfer (KB) |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
+          ];
+          for (const route of expectedRoutes) {
+            const runs = runsByRoute.get(route) || [];
+            if (runs.length === 0) {
+              lines.push(`| \`${route}\` | 0/${expectedRuns} | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |`);
+              continue;
+            }
+            lines.push(
+              `| \`${route}\` | ${runs.length}/${expectedRuns} | ${fmtPct(runs, "performance")} | ${fmtPct(runs, "accessibility")} | ${fmtPct(runs, "best-practices")} | ${fmtPct(runs, "seo")} | ${fmtAudit(runs, "largest-contentful-paint")} | ${fmtAudit(runs, "cumulative-layout-shift", 1, 3)} | ${fmtAudit(runs, "total-blocking-time")} | ${fmtAudit(runs, "first-contentful-paint")} | ${fmtAudit(runs, "total-byte-weight", 1024, 1)} |`
+            );
+          }
+          const md = lines.join("\n") + "\n";
+          process.stdout.write(md);
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+          }
+          EOF
+
+      - name: Stop Wrangler dev
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f .wrangler-dev-mobile.pid ]; then
+            pid="$(cat .wrangler-dev-mobile.pid)"
+            kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+            for _ in 1 2 3 4 5; do
+              if ! kill -0 -- "-$pid" 2>/dev/null && ! kill -0 "$pid" 2>/dev/null; then
+                break
+              fi
+              sleep 0.5
+            done
+            kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+          fi
+
+      - name: Upload mobile Lighthouse artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: lighthouse-mobile-reports
+          path: .lighthouseci
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload mobile wrangler dev log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: wrangler-dev-mobile-log
+          path: wrangler-dev-mobile.log
+          if-no-files-found: ignore
+          retention-days: 7
