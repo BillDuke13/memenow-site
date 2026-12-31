@@ -1,7 +1,13 @@
 import { building } from '$app/environment';
 import { redirect, type Handle } from '@sveltejs/kit';
 import { resolveRouteFamily } from '$lib/utils/route-family';
-import { decideLocaleRedirect, LOCALE_META, stripLocalePrefix } from '$lib/i18n';
+import {
+	decideLocaleRedirect,
+	LOCALE_COOKIE_NAME,
+	LOCALE_COOKIE_OPTIONS,
+	LOCALE_META,
+	stripLocalePrefix
+} from '$lib/i18n';
 
 // app.html ships `data-route-family="pending"` as an explicit placeholder so a
 // missed substitution is observable (no scene fog) instead of silently locked
@@ -17,10 +23,20 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const decision = decideLocaleRedirect({
 		pathname: event.url.pathname,
 		search: building ? '' : event.url.search,
-		cookieLocale: building ? undefined : event.cookies.get('memenow.locale'),
+		cookieLocale: building ? undefined : event.cookies.get(LOCALE_COOKIE_NAME),
 		acceptLanguage: building ? null : event.request.headers.get('accept-language')
 	});
 	if (decision.kind === 'redirect') {
+		if (decision.status === 302) {
+			return new Response(null, {
+				status: 302,
+				headers: {
+					location: decision.location,
+					'cache-control': 'private, no-store',
+					vary: 'Accept-Language, Cookie'
+				}
+			});
+		}
 		redirect(decision.status, decision.location);
 	}
 	event.locals.locale = decision.locale;
@@ -28,13 +44,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// Persist the URL locale as the preference for the next `/` negotiation —
 	// but never on data requests: hover-prefetching the other language's link
 	// (data-sveltekit-preload-data="hover") must not rewrite the preference.
+	// Committed SPA locale changes write the same HttpOnly cookie via
+	// POST /api/locale from +layout.svelte's afterNavigate hook.
 	const { locale: urlLocale } = stripLocalePrefix(event.url.pathname);
 	if (urlLocale && !event.isDataRequest && !building) {
-		event.cookies.set('memenow.locale', urlLocale, {
-			path: '/',
-			maxAge: 60 * 60 * 24 * 365,
-			sameSite: 'lax'
-		});
+		event.cookies.set(LOCALE_COOKIE_NAME, urlLocale, LOCALE_COOKIE_OPTIONS);
 	}
 
 	const family = resolveRouteFamily(event.url.pathname);

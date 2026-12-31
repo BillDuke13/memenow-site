@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	decideLocaleRedirect,
+	getXDefaultPath,
 	negotiateLocale,
 	resolveLanguageTag,
 	stripLocalePrefix,
@@ -51,6 +52,21 @@ describe('withLocale', () => {
 	});
 });
 
+describe('getXDefaultPath', () => {
+	it('keeps the negotiating root for the homepage and multi-slash roots', () => {
+		expect(getXDefaultPath('/')).toBe('/');
+		expect(getXDefaultPath('//')).toBe('/');
+		expect(getXDefaultPath('///')).toBe('/');
+	});
+
+	it('points non-home routes to the same logical page in the international fallback locale', () => {
+		expect(getXDefaultPath('/products')).toBe('/en/products');
+		expect(getXDefaultPath('/products/yinyang')).toBe('/en/products/yinyang');
+		expect(getXDefaultPath('/products/yinyang/')).toBe('/en/products/yinyang');
+		expect(getXDefaultPath('/company')).toBe('/en/company');
+	});
+});
+
 describe('switchLocalePath', () => {
 	it('swaps an existing prefix', () => {
 		expect(switchLocalePath('/zh/products', '', 'en')).toBe('/en/products');
@@ -72,6 +88,18 @@ describe('switchLocalePath', () => {
 
 	it('preserves the query string', () => {
 		expect(switchLocalePath('/en/products', '?utm=x', 'zh')).toBe('/zh/products?utm=x');
+	});
+
+	it('preserves known route section hashes, normalizes trailing slashes, and ignores prototype keys', () => {
+		expect(switchLocalePath('/en/products', '', 'ja', '#plans')).toBe('/ja/products#plans');
+		expect(switchLocalePath('/en/products/', '', 'ja', '#plans')).toBe('/ja/products#plans');
+		expect(switchLocalePath('/zh/products/yinyang', '', 'fr', '#boundaries')).toBe(
+			'/fr/products/yinyang#boundaries'
+		);
+		expect(switchLocalePath('/en/products', '', 'ja', '#unknown-fragment')).toBe('/ja/products');
+		expect(switchLocalePath('/en/company', '', 'ko', '#plans')).toBe('/ko/company');
+		expect(switchLocalePath('toString', '', 'en', '#plans')).toBe('/entoString');
+		expect(switchLocalePath('/en/nonexistent/', '', 'zh', '#approach')).toBe('/zh/nonexistent');
 	});
 });
 
@@ -130,16 +158,16 @@ describe('resolveLanguageTag', () => {
 });
 
 describe('decideLocaleRedirect', () => {
-	it('redirects retired routes permanently, composing the negotiated locale', () => {
+	it('redirects unprefixed retired routes permanently to deterministic unprefixed targets', () => {
 		expect(decideLocaleRedirect({ pathname: '/products/quant' })).toEqual({
 			kind: 'redirect',
 			status: 301,
-			location: '/en/products'
+			location: '/products'
 		});
 		expect(decideLocaleRedirect({ pathname: '/disclaimer', cookieLocale: 'zh' })).toEqual({
 			kind: 'redirect',
 			status: 301,
-			location: '/zh/terms'
+			location: '/terms'
 		});
 	});
 
@@ -155,7 +183,7 @@ describe('decideLocaleRedirect', () => {
 		expect(decideLocaleRedirect({ pathname: '/disclaimer', search: '?utm=x' })).toEqual({
 			kind: 'redirect',
 			status: 301,
-			location: '/en/terms?utm=x'
+			location: '/terms?utm=x'
 		});
 	});
 

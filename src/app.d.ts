@@ -7,6 +7,10 @@ declare global {
 		interface Locals {
 			locale?: Locale;
 		}
+		interface PageState {
+			scrollHash?: string;
+			scrollHashFromUrl?: string;
+		}
 		interface Platform {
 			env: Env;
 			cf: CfProperties;

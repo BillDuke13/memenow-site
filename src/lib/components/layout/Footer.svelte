@@ -4,6 +4,7 @@
 	import { getFooterSections } from '$lib/data/navigation';
 	import {
 		LOCALE_META,
+		resolveActiveHash,
 		SUPPORTED_LOCALES,
 		switchLocalePath,
 		useLocale,
@@ -36,10 +37,11 @@
 	const legalCopy = $derived(common.rightsReserved.replace('{year}', String(year)));
 	// Every language as a plain link: the no-JS path to switch languages and a
 	// crawlable list of alternates for the current page.
+	const activeHash = $derived(resolveActiveHash(page.url, page.state));
 	const languages = $derived(
 		SUPPORTED_LOCALES.map((target) => ({
 			locale: target,
-			href: switchLocalePath(page.url.pathname, page.url.search, target),
+			href: switchLocalePath(page.url.pathname, page.url.search, target, activeHash),
 			meta: LOCALE_META[target]
 		}))
 	);

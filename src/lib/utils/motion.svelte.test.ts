@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { magnetic, reveal } from './motion';
+import { focusHashTarget, magnetic, reveal, scrollToTarget } from './motion';
 
 describe('reveal action — splitWords', () => {
 	let host: HTMLElement | null = null;
@@ -235,5 +235,54 @@ describe('magnetic action — runtime reduced motion', () => {
 			action.destroy();
 			node.remove();
 		}
+	});
+});
+
+describe('scrollToTarget and focusHashTarget', () => {
+	afterEach(() => {
+		document.getElementById('chapter-test')?.remove();
+		document.documentElement.removeAttribute('data-motion');
+	});
+
+	it('resolves simple #id, compound selectors, and returns false safely on invalid selectors', () => {
+		const section = document.createElement('section');
+		section.id = 'chapter-test';
+		const heading = document.createElement('h2');
+		heading.textContent = 'Chapter';
+		section.appendChild(heading);
+		const scrollSection = vi.fn();
+		const scrollHeading = vi.fn();
+		section.scrollIntoView = scrollSection;
+		heading.scrollIntoView = scrollHeading;
+		document.body.appendChild(section);
+		document.documentElement.setAttribute('data-motion', 'reduced');
+
+		expect(scrollToTarget('#chapter-test')).toBe(true);
+		expect(scrollSection).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+
+		expect(scrollToTarget('#chapter-test h2')).toBe(true);
+		expect(scrollHeading).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+
+		expect(scrollToTarget('[invalid')).toBe(false);
+		expect(scrollToTarget('#does-not-exist')).toBe(false);
+	});
+
+	it('focuses target with preventScroll without overwriting an existing tabindex', () => {
+		const section = document.createElement('section');
+		section.id = 'chapter-test';
+		const focusSpy = vi.spyOn(section, 'focus');
+		document.body.appendChild(section);
+
+		expect(focusHashTarget('#chapter-test')).toBe(true);
+		expect(section.getAttribute('tabindex')).toBe('-1');
+		expect(section.dataset.scrollTarget).toBe('true');
+		expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+
+		section.setAttribute('tabindex', '0');
+		delete section.dataset.scrollTarget;
+		expect(focusHashTarget('#chapter-test')).toBe(true);
+		expect(section.getAttribute('tabindex')).toBe('0');
+		expect(section.dataset.scrollTarget).toBeUndefined();
+		expect(focusHashTarget('[invalid')).toBe(false);
 	});
 });

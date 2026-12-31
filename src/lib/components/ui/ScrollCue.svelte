@@ -1,13 +1,52 @@
 <script lang="ts">
-	import { scrollToTarget } from '$lib/utils/motion';
+	import { replaceState } from '$app/navigation';
+	import { page } from '$app/state';
+	import { focusHashTarget, scrollToTarget } from '$lib/utils/motion';
 
 	let { href, label }: { href: string; label: string } = $props();
 
 	function handleClick(event: MouseEvent) {
+		// Preserve native browser behavior for canceled, non-primary, or modified
+		// activations (Cmd/Ctrl/Shift/Alt click, middle-click).
+		if (
+			event.defaultPrevented ||
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey
+		) {
+			return;
+		}
 		if (!href.startsWith('#')) return;
-		if (scrollToTarget(href)) {
-			event.preventDefault();
-			window.history.replaceState(null, '', href);
+		if (!scrollToTarget(href)) return;
+
+		event.preventDefault();
+		focusHashTarget(href);
+		const nextState: App.PageState = {
+			...(page.state ?? {}),
+			scrollHash: href,
+			scrollHashFromUrl: page.url?.href ?? window.location.href
+		};
+		try {
+			// Use SvelteKit's shallow-routing helper so internal history metadata
+			// (Back/Forward indices and page state) stays intact. Recording both
+			// `scrollHash` and `scrollHashFromUrl` lets locale switchers react to
+			// shallow updates and yield immediately to subsequent native `#toc`
+			// hash navigations that mutate `page.url`.
+			replaceState(href, nextState);
+		} catch {
+			// Standalone component tests mount outside a booted SvelteKit router;
+			// preserve any existing history.state instead of overwriting with null.
+			const fallbackState =
+				window.history.state && typeof window.history.state === 'object'
+					? {
+							...window.history.state,
+							scrollHash: href,
+							scrollHashFromUrl: nextState.scrollHashFromUrl
+						}
+					: { scrollHash: href, scrollHashFromUrl: nextState.scrollHashFromUrl };
+			window.history.replaceState(fallbackState, '', href);
 		}
 	}
 </script>
